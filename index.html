@@ -1,208 +1,95 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta charset="utf-8">
   <title>AMC | Entrega en 5 días hábiles</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
-    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#0b0f19;color:#e8eefc}
-    .wrap{max-width:860px;margin:0 auto;padding:28px}
-    .card{background:#121a2a;border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
-    h1{font-size:22px;margin:0 0 8px}
-    .sub{opacity:.85;margin:0 0 16px}
-    .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
-    .box{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px;text-align:center}
-    .num{font-size:34px;font-weight:700;line-height:1.1}
-    .lab{opacity:.75;font-size:12px;margin-top:4px;letter-spacing:.08em;text-transform:uppercase}
-    .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px;opacity:.85}
-    .pill{padding:6px 10px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:rgba(255,255,255,.03)}
-    .ok{padding:14px;border-radius:14px;background:rgba(46, 204, 113,.10);border:1px solid rgba(46, 204, 113,.35)}
-    .warn{padding:14px;border-radius:14px;background:rgba(241, 196, 15,.10);border:1px solid rgba(241, 196, 15,.35)}
-    .err{padding:14px;border-radius:14px;background:rgba(231, 76, 60,.10);border:1px solid rgba(231, 76, 60,.35)}
-    .admin{margin-top:18px;display:none;gap:10px;flex-wrap:wrap}
-    input,button{border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.04);color:#e8eefc;padding:10px 12px}
-    button{cursor:pointer}
-    button:hover{background:rgba(255,255,255,.07)}
-    a{color:#9cc3ff}
+    body{font-family:Arial,sans-serif;background:#0b0f19;color:#fff;margin:0}
+    .box{max-width:600px;margin:40px auto;padding:30px;background:#121a2a;border-radius:12px;text-align:center}
+    h1{margin-top:0}
+    .time{font-size:28px;margin:20px 0}
+    .done{background:#1e7e34;padding:20px;border-radius:10px}
+    button{padding:12px 20px;font-size:16px;border:0;border-radius:8px;cursor:pointer}
+    .btn{background:#28a745;color:#fff}
+    .admin{margin-top:30px}
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="card">
-      <h1>AMC — Entrega en 5 días hábiles</h1>
-      <p class="sub">Este contador inicia desde la confirmación del anticipo y termina cuando te entregamos el trabajo.</p>
 
-      <div id="state"></div>
+<div class="box" id="main">
+  <h1>AMC — Entrega en 5 días hábiles</h1>
+  <p id="status">Tu entrega está en curso.</p>
+  <div class="time" id="timer"></div>
 
-      <div id="countdown" class="grid" aria-live="polite">
-        <div class="box"><div class="num" id="d">--</div><div class="lab">Días</div></div>
-        <div class="box"><div class="num" id="h">--</div><div class="lab">Horas</div></div>
-        <div class="box"><div class="num" id="m">--</div><div class="lab">Min</div></div>
-        <div class="box"><div class="num" id="s">--</div><div class="lab">Seg</div></div>
-      </div>
-
-      <div class="meta">
-        <div class="pill">Inicio: <span id="startTxt">—</span></div>
-        <div class="pill">Entrega estimada: <span id="dueTxt">—</span></div>
-        <div class="pill">Zona horaria: <span id="tzTxt">—</span></div>
-      </div>
-
-      <!-- Admin (solo tú) -->
-      <div class="admin" id="admin">
-        <input id="key" placeholder="Clave admin" type="password" />
-        <button id="mark">Marcar ENTREGADO</button>
-        <button id="reset">Reiniciar (solo admin)</button>
-        <span id="adminMsg" style="opacity:.85"></span>
-      </div>
-
-      <p style="margin:18px 0 0;opacity:.75;font-size:12px">
-        Nota: este contador calcula días hábiles (lunes a viernes), sin festivos.
-      </p>
-    </div>
+  <div class="admin" id="admin" style="display:none">
+    <button class="btn" onclick="markDone()">Marcar ENTREGADO</button>
   </div>
+</div>
 
 <script>
-(function(){
-  // ==== Parámetros ====
-  // URL ejemplo: ?id=CLIENTE123&start=2025-12-16T10:30:00-05:00
-  // Para admin: agrega &admin=1
-  // Clave admin: define aquí (mejor cámbiala)
-  const ADMIN_KEY = "CAMBIA-ESTA-CLAVE";
+const params = new URLSearchParams(window.location.search);
+const id = params.get("id") || "default";
+const startParam = params.get("start");
+const isAdmin = params.get("admin") === "1";
 
-  const $ = (id)=>document.getElementById(id);
-  const params = new URLSearchParams(location.search);
-  const id = params.get("id") || "default";
-  const adminMode = params.get("admin")==="1";
-
-  const startParam = params.get("start");
-  if(!startParam){
-    $("state").innerHTML = `<div class="err"><b>Falta el parámetro start</b> en el enlace.<br>
-    Ejemplo: <code>?id=CLIENTE123&start=2025-12-16T10:30:00-05:00</code></div>`;
-    $("countdown").style.display="none";
-    return;
-  }
-
+if(!startParam){
+  document.getElementById("status").innerText =
+    "Falta la fecha de inicio.";
+}else{
   const start = new Date(startParam);
-  if(isNaN(start.getTime())){
-    $("state").innerHTML = `<div class="err"><b>Fecha start inválida</b>. Usa ISO 8601 con zona horaria.<br>
-    Ejemplo: <code>2025-12-16T10:30:00-05:00</code></div>`;
-    $("countdown").style.display="none";
-    return;
+  const key = "AMC_DONE_" + id;
+
+  if(localStorage.getItem(key)==="yes"){
+    showDone();
+  }else{
+    updateTimer();
+    setInterval(updateTimer,1000);
   }
 
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "local";
-  $("tzTxt").textContent = tz;
+  if(isAdmin){
+    document.getElementById("admin").style.display="block";
+  }
 
-  // ==== Almacenamiento estado (entregado o no) ====
-  const storageKey = `amc_timer_${id}`;
-  const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
-  // Guardar start por si abren sin start en el futuro (opcional)
-  if(!saved.start) saved.start = start.toISOString();
-  if(typeof saved.done !== "boolean") saved.done = false;
-  if(!saved.doneAt) saved.doneAt = null;
-  localStorage.setItem(storageKey, JSON.stringify(saved));
-
-  // ==== Cálculo 5 días hábiles (lunes-viernes) ====
   function addBusinessDays(date, days){
-    const d = new Date(date);
-    let added = 0;
-    while(added < days){
-      d.setDate(d.getDate() + 1);
-      const day = d.getDay(); // 0=Dom, 6=Sáb
-      if(day !== 0 && day !== 6) added++;
+    let d=new Date(date), added=0;
+    while(added<days){
+      d.setDate(d.getDate()+1);
+      const day=d.getDay();
+      if(day!==0 && day!==6) added++;
     }
     return d;
   }
 
-  const due = addBusinessDays(start, 5);
+  const due = addBusinessDays(start,5);
 
-  function fmt(dt){
-    return new Intl.DateTimeFormat("es-CO", {
-      year:"numeric", month:"short", day:"2-digit",
-      hour:"2-digit", minute:"2-digit"
-    }).format(dt);
+  function updateTimer(){
+    const now=new Date();
+    let diff=due-now;
+    if(diff<0) diff=0;
+    const d=Math.floor(diff/86400000);
+    const h=Math.floor((diff%86400000)/3600000);
+    const m=Math.floor((diff%3600000)/60000);
+    const s=Math.floor((diff%60000)/1000);
+    document.getElementById("timer").innerText =
+      `${d}d ${h}h ${m}m ${s}s`;
   }
 
-  $("startTxt").textContent = fmt(start);
-  $("dueTxt").textContent = fmt(due);
-
-  // ==== UI estados ====
-  function showDone(doneAt){
-    $("state").innerHTML = `
-      <div class="ok">
-        <b>¡Listo! Entrega realizada.</b><br>
-        Gracias por confiar en AMC. Cumplimos nuestra promesa de valor de <b>5 días hábiles</b>.
-        <div style="margin-top:8px;opacity:.85;font-size:13px">Marcado como entregado: ${fmt(new Date(doneAt))}</div>
+  function showDone(){
+    document.getElementById("main").innerHTML = `
+      <div class="done">
+        <h2>¡Entrega realizada!</h2>
+        <p>AMC cumplió su promesa de valor de <b>5 días hábiles</b>.</p>
+        <p>Gracias por confiar en nosotros.</p>
       </div>`;
-    $("countdown").style.display="none";
   }
 
-  function showRunning(){
-    $("state").innerHTML = `
-      <div class="warn">
-        <b>Tu entrega está en curso.</b><br>
-        Tiempo restante estimado para cumplir la promesa de valor:
-      </div>`;
-    $("countdown").style.display="grid";
+  window.markDone = function(){
+    localStorage.setItem(key,"yes");
+    showDone();
   }
-
-  // ==== Admin controls ====
-  if(adminMode){
-    $("admin").style.display="flex";
-    $("mark").onclick = () => {
-      const key = $("key").value || "";
-      if(key !== ADMIN_KEY){
-        $("adminMsg").textContent = "Clave incorrecta.";
-        return;
-      }
-      const s = JSON.parse(localStorage.getItem(storageKey) || "{}");
-      s.done = true;
-      s.doneAt = new Date().toISOString();
-      localStorage.setItem(storageKey, JSON.stringify(s));
-      $("adminMsg").textContent = "Marcado como entregado.";
-      showDone(s.doneAt);
-    };
-
-    $("reset").onclick = () => {
-      const key = $("key").value || "";
-      if(key !== ADMIN_KEY){
-        $("adminMsg").textContent = "Clave incorrecta.";
-        return;
-      }
-      localStorage.removeItem(storageKey);
-      $("adminMsg").textContent = "Reiniciado. Recarga la página.";
-    };
-  }
-
-  // ==== Loop contador ====
-  function tick(){
-    const s = JSON.parse(localStorage.getItem(storageKey) || "{}");
-    if(s.done){
-      showDone(s.doneAt || new Date().toISOString());
-      return;
-    }
-
-    showRunning();
-
-    const now = new Date();
-    let ms = due.getTime() - now.getTime();
-    if(ms < 0) ms = 0;
-
-    const totalSec = Math.floor(ms/1000);
-    const days = Math.floor(totalSec / (3600*24));
-    const hours = Math.floor((totalSec % (3600*24)) / 3600);
-    const mins = Math.floor((totalSec % 3600) / 60);
-    const secs = totalSec % 60;
-
-    $("d").textContent = String(days).padStart(2,"0");
-    $("h").textContent = String(hours).padStart(2,"0");
-    $("m").textContent = String(mins).padStart(2,"0");
-    $("s").textContent = String(secs).padStart(2,"0");
-  }
-
-  tick();
-  setInterval(tick, 1000);
-})();
+}
 </script>
+
 </body>
 </html>
