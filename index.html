@@ -6,13 +6,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     body{font-family:Arial,sans-serif;background:#0b0f19;color:#fff;margin:0}
-    .box{max-width:600px;margin:40px auto;padding:30px;background:#121a2a;border-radius:12px;text-align:center}
+    .box{max-width:640px;margin:40px auto;padding:30px;background:#121a2a;border-radius:12px;text-align:center}
     h1{margin-top:0}
-    .time{font-size:28px;margin:20px 0}
+    .time{font-size:28px;margin:18px 0;letter-spacing:.5px}
+    .meta{opacity:.85;font-size:13px;margin-top:6px}
     .done{background:#1e7e34;padding:20px;border-radius:10px}
+    .err{background:#7e1e1e;padding:14px;border-radius:10px}
     button{padding:12px 20px;font-size:16px;border:0;border-radius:8px;cursor:pointer}
     .btn{background:#28a745;color:#fff}
-    .admin{margin-top:30px}
+    .admin{margin-top:22px}
+    code{background:rgba(255,255,255,.08);padding:2px 6px;border-radius:6px}
   </style>
 </head>
 <body>
@@ -20,60 +23,68 @@
 <div class="box" id="main">
   <h1>AMC — Entrega en 5 días hábiles</h1>
   <p id="status">Tu entrega está en curso.</p>
-  <div class="time" id="timer"></div>
+  <div class="time" id="timer">—</div>
+  <div class="meta" id="meta"></div>
 
   <div class="admin" id="admin" style="display:none">
-    <button class="btn" onclick="markDone()">Marcar ENTREGADO</button>
+    <button class="btn" id="btnDone">Marcar ENTREGADO</button>
   </div>
 </div>
 
 <script>
-const params = new URLSearchParams(window.location.search);
-const id = params.get("id") || "default";
-const startParam = params.get("start");
-const isAdmin = params.get("admin") === "1";
+(() => {
+  const params = new URLSearchParams(location.search);
+  const id = params.get("id") || "default";
+  const startParam = params.get("start");
+  const isAdmin = params.get("admin") === "1";
 
-if(!startParam){
-  document.getElementById("status").innerText =
-    "Falta la fecha de inicio.";
-}else{
-  const start = new Date(startParam);
-  const key = "AMC_DONE_" + id;
+  const statusEl = document.getElementById("status");
+  const timerEl  = document.getElementById("timer");
+  const metaEl   = document.getElementById("meta");
+  const adminEl  = document.getElementById("admin");
+  const btnDone  = document.getElementById("btnDone");
 
-  if(localStorage.getItem(key)==="yes"){
-    showDone();
-  }else{
-    updateTimer();
-    setInterval(updateTimer,1000);
+  if (!startParam) {
+    statusEl.innerHTML = `<div class="err"><b>Falta start</b><br>Ejemplo: <code>?id=AMC-001&start=2025-12-16T15:40:00-05:00</code></div>`;
+    timerEl.textContent = "—";
+    return;
   }
 
-  if(isAdmin){
-    document.getElementById("admin").style.display="block";
+  const start = new Date(startParam);
+  if (isNaN(start.getTime())) {
+    statusEl.innerHTML = `<div class="err"><b>Fecha start inválida</b><br>Usa este formato: <code>2025-12-16T15:40:00-05:00</code></div>`;
+    timerEl.textContent = "—";
+    return;
   }
 
   function addBusinessDays(date, days){
-    let d=new Date(date), added=0;
-    while(added<days){
-      d.setDate(d.getDate()+1);
-      const day=d.getDay();
-      if(day!==0 && day!==6) added++;
+    let d = new Date(date), added = 0;
+    while (added < days){
+      d.setDate(d.getDate() + 1);
+      const day = d.getDay(); // 0 dom, 6 sáb
+      if (day !== 0 && day !== 6) added++;
     }
     return d;
   }
 
-  const due = addBusinessDays(start,5);
+  const due = addBusinessDays(start, 5);
+
+  function pad(n){ return String(n).padStart(2,"0"); }
 
   function updateTimer(){
-    const now=new Date();
-    let diff=due-now;
-    if(diff<0) diff=0;
-    const d=Math.floor(diff/86400000);
-    const h=Math.floor((diff%86400000)/3600000);
-    const m=Math.floor((diff%3600000)/60000);
-    const s=Math.floor((diff%60000)/1000);
-    document.getElementById("timer").innerText =
-      `${d}d ${h}h ${m}m ${s}s`;
+    const now = new Date();
+    let diff = due - now;
+    if (diff < 0) diff = 0;
+
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff % 86400000) / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+
+    timerEl.textContent = `${pad(d)}d ${pad(h)}h ${pad(m)}m ${pad(s)}s`;
   }
+
+  const doneKey = "AMC_DONE_" + id;
 
   function showDone(){
     document.getElementById("main").innerHTML = `
@@ -84,11 +95,24 @@ if(!startParam){
       </div>`;
   }
 
-  window.markDone = function(){
-    localStorage.setItem(key,"yes");
+  if (localStorage.getItem(doneKey) === "yes") {
     showDone();
+    return;
   }
-}
+
+  metaEl.textContent = `Inicio: ${start.toLocaleString("es-CO")} | Entrega estimada: ${due.toLocaleString("es-CO")}`;
+
+  updateTimer();
+  setInterval(updateTimer, 1000);
+
+  if (isAdmin) {
+    adminEl.style.display = "block";
+    btnDone.onclick = () => {
+      localStorage.setItem(doneKey, "yes");
+      showDone();
+    };
+  }
+})();
 </script>
 
 </body>
